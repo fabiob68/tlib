@@ -328,6 +328,7 @@ static void cpu_reset_model_id(CPUState *env, uint32_t id)
             set_feature(env, ARM_FEATURE_THUMB2);
             set_feature(env, ARM_FEATURE_DSP);
             break;
+        case ARM_CPUID_CORTEXM0PLUS:
         case ARM_CPUID_CORTEXM3:
             set_feature(env, ARM_FEATURE_V7);
             set_feature(env, ARM_FEATURE_V6);
@@ -608,9 +609,8 @@ static const struct arm_cpu_t arm_cpu_names[] = {
     { ARM_CPUID_ARM1176,     "arm1176"     },
     { ARM_CPUID_ARM11MPCORE, "arm11mpcore" },
 
-    //  TODO: M0+ shouldn't be the same as M3. It doesn't support hardware division.
     { ARM_CPUID_CORTEXM0,    "cortex-m0"   },
-    { ARM_CPUID_CORTEXM3,    "cortex-m0+"  },
+    { ARM_CPUID_CORTEXM0PLUS, "cortex-m0+"  },
     { ARM_CPUID_CORTEXM3,    "cortex-m1"   },
     { ARM_CPUID_CORTEXM23,   "cortex-m23"  },
     { ARM_CPUID_CORTEXM3,    "cortex-m3"   },
@@ -1253,8 +1253,13 @@ static void do_interrupt_v7m(CPUState *env)
        one we're raising.  */
     switch(env->exception_index) {
         case EXCP_UDEF:
-            tlib_nvic_set_pending_irq(env->secure ? BANKED_SECURE_EXCP(ARMV7M_EXCP_USAGE) : ARMV7M_EXCP_USAGE);
-            env->v7m.fault_status[env->secure] |= USAGE_FAULT_UNDEFINSTR;
+            if(ARM_CPUID(env) == ARM_CPUID_CORTEXM0 ||
+                ARM_CPUID(env) == ARM_CPUID_CORTEXM0PLUS) {
+                tlib_nvic_set_pending_irq(ARMV7M_EXCP_HARD);
+            } else {
+                tlib_nvic_set_pending_irq(env->secure ? BANKED_SECURE_EXCP(ARMV7M_EXCP_USAGE) : ARMV7M_EXCP_USAGE);
+                env->v7m.fault_status[env->secure] |= USAGE_FAULT_UNDEFINSTR;
+            }
             return;
         case EXCP_NOCP:
             tlib_nvic_set_pending_irq(env->secure ? BANKED_SECURE_EXCP(ARMV7M_EXCP_USAGE) : ARMV7M_EXCP_USAGE);
